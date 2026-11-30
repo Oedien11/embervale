@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embervale — Survive the Long Night</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0c1410; }
+  #wrap { position: relative; width: 100vw; height: 100vh; }
+  canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+  .hud { position: absolute; font-family: "Trebuchet MS", Verdana, sans-serif; color: #f3e9c8;
+         text-shadow: 0 2px 3px rgba(0,0,0,.8); user-select: none; pointer-events: none; }
+  #vitals { top: 14px; left: 14px; width: 260px; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .bar-label { width: 58px; font-size: 13px; font-weight: bold; letter-spacing: 1px; }
+  .bar { flex: 1; height: 16px; background: rgba(0,0,0,.55); border: 2px solid #d8c98a; border-radius: 9px; overflow: hidden; }
+  .bar > div { height: 100%; transition: width .2s; }
+  #healthFill { background: linear-gradient(#ff7a6b, #c62f1d); }
+  #hungerFill { background: linear-gradient(#ffcf5e, #d98a12); }
+  #dayBox { top: 14px; right: 14px; text-align: right; }
+  #dayText { font-size: 22px; font-weight: bold; letter-spacing: 1px; }
+  #clockText { font-size: 14px; color: #ffe9a8; }
+  #weatherText { font-size: 13px; color: #bcd8ff; }
+  #objective { top: 96px; left: 14px; font-size: 13px; color: #ffe9a8; background: rgba(0,0,0,.45);
+              border: 1px solid #6b5b2e; border-radius: 8px; padding: 8px 10px; max-width: 280px; line-height: 1.45; }
+  #inventory { bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+  .slot { width: 64px; padding: 6px 4px 5px; text-align: center; background: rgba(10,18,12,.72);
+          border: 2px solid #8a7a45; border-radius: 10px; }
+  .slot .icon { font-size: 24px; line-height: 1; }
+  .slot .name { font-size: 11px; margin-top: 2px; color: #ffe9a8; }
+  .slot .count { font-size: 16px; font-weight: bold; }
+  .slot.hot { border-color: #ffd94d; box-shadow: 0 0 10px rgba(255,217,77,.7); }
+  #craftBar { bottom: 96px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: auto; }
+  .craft { font-family: inherit; font-size: 12px; font-weight: bold; color: #f3e9c8; cursor: pointer;
+           background: rgba(20,32,20,.85); border: 2px solid #8a7a45; border-radius: 8px; padding: 7px 10px; }
+  .craft:hover { border-color: #ffd94d; }
+  .craft.cant { opacity: .45; cursor: default; }
+  #toast { top: 170px; left: 50%; transform: translateX(-50%); font-size: 15px; font-weight: bold;
+           color: #ffe9a8; background: rgba(0,0,0,.55); padding: 6px 14px; border-radius: 20px; opacity: 0; transition: opacity .3s; }
+  #banner { top: 38%; left: 50%; transform: translate(-50%,-50%); text-align: center; display: none; }
+  #bannerTitle { font-size: 44px; font-weight: bold; letter-spacing: 2px; color: #ffd94d; }
+  #bannerSub { font-size: 18px; color: #f3e9c8; margin-top: 6px; }
+  #help { bottom: 14px; right: 14px; font-size: 12px; color: #cfd8c0; text-align: right; line-height: 1.5;
+          background: rgba(0,0,0,.4); padding: 6px 9px; border-radius: 8px; }
+  #title { top: 0; left: 0; width: 100vw; height: 100vh; display: flex; flex-direction: column;
+           align-items: center; justify-content: center; background: rgba(4,10,6,.82); pointer-events: auto; }
+  #title h1 { font-size: 56px; margin: 0; color: #ffd94d; letter-spacing: 4px; }
+  #title h2 { font-size: 18px; margin: 10px 0 0; color: #f3e9c8; font-weight: normal; }
+  #title p { font-size: 14px; color: #cfd8c0; max-width: 520px; text-align: center; line-height: 1.6; }
+  #startBtn { font-family: inherit; font-size: 20px; font-weight: bold; color: #1a1405; background: #ffd94d;
+              border: none; border-radius: 12px; padding: 14px 34px; cursor: pointer; margin-top: 18px; }
+  #startBtn:hover { background: #ffe27a; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <div class="hud" id="vitals">
+    <div class="bar-row"><span class="bar-label">HEALTH</span><div class="bar"><div id="healthFill" style="width:100%"></div></div><span id="healthNum">100</span></div>
+    <div class="bar-row"><span class="bar-label">HUNGER</span><div class="bar"><div id="hungerFill" style="width:100%"></div></div><span id="hungerNum">100</span></div>
+    <div class="bar-row"><span class="bar-label">WARMTH</span><div class="bar"><div id="warmthFill" style="width:100%;background:linear-gradient(#ffb37a,#e85d04)"></div></div><span id="warmthNum">100</span></div>
+  </div>
+  <div class="hud" id="dayBox">
+    <div id="dayText">DAY 1</div>
+    <div id="clockText">☀ Morning</div>
+    <div id="weatherText">Clear skies</div>
+  </div>
+  <div class="hud" id="objective">⛺ <b>Survive 3 days.</b><br>Gather wood, stone &amp; berries. Build a campfire before dark — wolves hunt at night. Eat berries (Q) when hungry.</div>
+  <div class="hud" id="craftBar">
+    <button class="craft" id="craftFire">🔥 Campfire [1]<br>2🪵 1🪨</button>
+    <button class="craft" id="craftWall">🪵 Stake Wall [2]<br>3🪵</button>
+    <button class="craft" id="craftTorch">🕯️ Torch [3]<br>1🪵 1🌿</button>
+  </div>
+  <div class="hud" id="inventory">
+    <div class="slot" id="slot-wood"><div class="icon">🪵</div><div class="name">Wood</div><div class="count" id="count-wood">0</div></div>
+    <div class="slot" id="slot-stone"><div class="icon">🪨</div><div class="name">Stone</div><div class="count" id="count-stone">0</div></div>
+    <div class="slot" id="slot-berry"><div class="icon">🫐</div><div class="name">Berries</div><div class="count" id="count-berry">0</div></div>
+    <div class="slot" id="slot-fiber"><div class="icon">🌿</div><div class="name">Fiber</div><div class="count" id="count-fiber">0</div></div>
+    <div class="slot" id="slot-meat"><div class="icon">🍖</div><div class="name">Meat</div><div class="count" id="count-meat">0</div></div>
+  </div>
+  <div class="hud" id="toast"></div>
+  <div class="hud" id="banner"><div id="bannerTitle"></div><div id="bannerSub"></div></div>
+  <div class="hud" id="help">WASD / Arrows — move<br>Click — chop / gather / swing axe<br>1 / 2 / 3 — build at cursor &nbsp; Q — eat<br>Night is dangerous. Fire keeps wolves back.</div>
+  <div class="hud" id="title">
+    <h1>EMBERVALE</h1>
+    <h2>Survive the Long Night</h2>
+    <p>A small survivor wakes in a wild valley with nothing but an axe.
+       Gather by day, build by dusk, and keep the fire burning when the wolves come out.
+       Survive three days and see the dawn.</p>
+    <button id="startBtn">▶ &nbsp;BEGIN DAY 1</button>
+    <p style="font-size:12px;color:#9fb08e">Best played with keyboard + mouse · sound on for the valley ambience</p>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
